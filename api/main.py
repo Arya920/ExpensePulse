@@ -5,7 +5,7 @@ import os
 from fastapi import APIRouter, Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
-from api.schemas import ExpenseCreate, ExpenseOut
+from api.schemas import ExpenseCreate, ExpenseOut, ExpenseUpdate
 from api.storage import ExpenseStore
 
 logger = logging.getLogger("expensepulse")
@@ -56,8 +56,9 @@ def create_app(db_path: str = "expenses.db") -> FastAPI:
         )
 
     @router.get("/expenses", response_model=list[ExpenseOut])
-    def list_expenses():
-        return store.list_all()
+    def list_expenses(category: str | None = None):
+        cleaned = category.strip() if category else None
+        return store.list_all(category=cleaned or None)
 
     @router.post(
         "/expenses",
@@ -79,6 +80,43 @@ def create_app(db_path: str = "expenses.db") -> FastAPI:
         )
         logger.info("expense_created id=%s amount=%s", expense["id"], expense["amount"])
         return expense
+
+    @router.patch(
+        "/expenses/{expense_id}",
+        response_model=ExpenseOut,
+        dependencies=[Depends(verify_bearer_token)],
+    )
+    def update_expense(expense_id: int, payload: ExpenseUpdate):
+        existing = store.get_by_id(expense_id)
+        if existing is None:
+            raise_api_error("not_found", "Expense not found", 404)
+
+        description = (
+            payload.description.strip()
+            if payload.description is not None
+            else existing["description"]
+        )
+        if not description:
+            raise_api_error("invalid_description", "description cannot be blank", 400)
+
+        amount = payload.amount if payload.amount is not None else existing["amount"]
+        if amount <= 0:
+            raise_api_error("invalid_amount", "amount must be positive", 400)
+
+        category = (
+            payload.category.strip() or "general"
+            if payload.category is not None
+            else existing["category"]
+        )
+
+        updated = store.update(
+            expense_id=expense_id,
+            description=description,
+            amount=amount,
+            category=category,
+        )
+        logger.info("expense_updated id=%s amount=%s", expense_id, amount)
+        return updated
 
     app.include_router(router)
     return app
