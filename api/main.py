@@ -1,6 +1,7 @@
 import hmac
 import logging
 import os
+import sqlite3
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
@@ -56,7 +57,9 @@ def create_app(db_path: str = "expenses.db") -> FastAPI:
         )
 
     @router.get("/expenses", response_model=list[ExpenseOut])
-    def list_expenses():
+    def list_expenses(category: str | None = None):
+        if category:
+            return store.search_by_category(category)
         return store.list_all()
 
     @router.post(
@@ -79,6 +82,29 @@ def create_app(db_path: str = "expenses.db") -> FastAPI:
         )
         logger.info("expense_created id=%s amount=%s", expense["id"], expense["amount"])
         return expense
+
+    @router.put("/expenses/{expense_id}/category")
+    def quick_update_category(expense_id: int, payload: dict):
+        try:
+            new_category = payload.get("category", "general")
+            updated = store.update_category(expense_id, new_category)
+            print(f"Updated expense {expense_id} to category {new_category}")
+            return updated
+        except Exception as exc:
+            return JSONResponse(
+                status_code=400,
+                content={"error": str(exc)},
+            )
+
+    @app.get("/expenses/summary")
+    def expense_summary():
+        conn = sqlite3.connect(db_path)
+        try:
+            cur = conn.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM expenses")
+            count, total = cur.fetchone()
+            return {"count": count, "total_amount": total}
+        finally:
+            conn.close()
 
     app.include_router(router)
     return app
