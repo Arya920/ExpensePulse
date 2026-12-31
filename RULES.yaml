@@ -1,0 +1,13 @@
+version: 1
+rules:
+  - {id: SEC-001, severity: critical, detector: regex, paths: ["**/*.py"], rule: "No hardcoded secrets, API keys, or bearer tokens. Read them from environment variables. Test dummies in tests/ are allowed."}
+  - {id: SEC-002, severity: critical, detector: ast, paths: ["api/**"], rule: "SQL queries must be parameterised. No f-strings, string concatenation, or .format() in SQL statements."}
+  - {id: SEC-003, severity: high, detector: ast, paths: ["api/main.py"], rule: "Every POST, PUT, PATCH, and DELETE endpoint must depend on verify_bearer_token via Depends(verify_bearer_token)."}
+  - {id: ARCH-001, severity: high, detector: ast, paths: ["api/main.py"], rule: "Route handlers must never import sqlite3 or touch the database directly. Use api/storage.py."}
+  - {id: ARCH-002, severity: medium, detector: ast, paths: ["ui/**"], rule: "Streamlit UI talks to the backend over HTTP only; never import from the api package."}
+  - {id: API-001, severity: medium, detector: llm, paths: ["api/**"], rule: "All errors must be returned via raise_api_error(code, message, status_code). Never expose raw exception text or stack traces."}
+  - {id: API-002, severity: medium, detector: ast, paths: ["api/main.py"], rule: "All API endpoints must be registered under the /api/v1 prefix."}
+  - {id: API-003, severity: medium, detector: ast, paths: ["api/main.py"], rule: "Every POST, PUT, and PATCH endpoint must accept a Pydantic model from api/schemas.py instead of raw dict or Request.json()."}
+  - {id: OBS-001, severity: low, detector: regex, paths: ["api/**"], rule: "No print() statements. Use the expensepulse logger."}
+  - {id: OBS-002, severity: high, detector: ast, paths: ["**/*.py"], rule: "No bare except clauses and no silently swallowed exceptions."}
+  - {id: TEST-001, severity: medium, detector: llm, paths: ["api/**", "tests/**"], rule: "Any new or modified endpoint must include a corresponding pytest test in tests/ in the same PR."}
