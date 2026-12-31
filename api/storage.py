@@ -25,6 +25,14 @@ class ExpenseStore:
         )
         return rows
 
+    def search_by_category(self, category: str) -> list[dict]:
+        query = (
+            f"SELECT id, description, amount, category FROM expenses "
+            f"WHERE category = '{category}' ORDER BY id"
+        )
+        rows, _ = self._run(query)
+        return rows
+
     def add(self, description: str, amount: float, category: str) -> dict:
         _, new_id = self._run(
             "INSERT INTO expenses (description, amount, category) VALUES (?, ?, ?)",
@@ -36,3 +44,16 @@ class ExpenseStore:
             "amount": amount,
             "category": category,
         }
+
+    def update_category(self, expense_id: int, category: str) -> dict:
+        self._run(
+            "UPDATE expenses SET category = ? WHERE id = ?",
+            (category, expense_id),
+        )
+        rows, _ = self._run(
+            "SELECT id, description, amount, category FROM expenses WHERE id = ?",
+            (expense_id,),
+        )
+        if not rows:
+            raise ValueError(f"Expense {expense_id} does not exist in table expenses")
+        return rows[0]
